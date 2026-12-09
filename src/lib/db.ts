@@ -12,6 +12,7 @@ pgTypes.setTypeParser(1082, (val: string) => val);
 declare global {
   var __sgpbiiPool: Pool | undefined;
   var __sgpbiiPgPool: PgPool | undefined;
+  var __sgpbiiPgInitPromise: Promise<void> | undefined;
 }
 
 function isPostgresEnabled(): boolean {
@@ -88,6 +89,156 @@ function getPgPool(): PgPool {
   return globalThis.__sgpbiiPgPool;
 }
 
+async function ensurePostgresSchemaSeeded(): Promise<void> {
+  if (!globalThis.__sgpbiiPgInitPromise) {
+    globalThis.__sgpbiiPgInitPromise = (async () => {
+      const pool = getPgPool();
+      const ddlStatements = [
+        `CREATE TABLE IF NOT EXISTS BENEFICIARIO (
+          cedula VARCHAR(20) NOT NULL PRIMARY KEY,
+          primer_nombre VARCHAR(50) NOT NULL,
+          primer_apellido VARCHAR(50) NOT NULL,
+          tipo_poblacion VARCHAR(20) NOT NULL CHECK (tipo_poblacion IN ('Estudiante', 'Administrativo', 'Docente')),
+          correo VARCHAR(100) NOT NULL,
+          direccion VARCHAR(150) NOT NULL,
+          fecha_nac DATE NOT NULL
+        )`,
+        `CREATE TABLE IF NOT EXISTS TELEFONO_BENEFICIARIO (
+          cedula VARCHAR(20) NOT NULL REFERENCES BENEFICIARIO(cedula) ON DELETE CASCADE ON UPDATE CASCADE,
+          telefono VARCHAR(20) NOT NULL,
+          PRIMARY KEY (cedula, telefono)
+        )`,
+        `CREATE TABLE IF NOT EXISTS EXPEDIENTE (
+          num_expediente VARCHAR(20) NOT NULL PRIMARY KEY,
+          fecha_apertura DATE NOT NULL,
+          estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'en seguimiento', 'cerrado')),
+          motivo_cierre VARCHAR(100) NULL,
+          via_ingreso VARCHAR(25) NOT NULL CHECK (via_ingreso IN ('admision', 'demanda espontanea', 'docente', 'administrativo')),
+          cedula VARCHAR(20) NOT NULL REFERENCES BENEFICIARIO(cedula) ON DELETE RESTRICT ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS INFORME_SOCIAL (
+          num_informe VARCHAR(20) NOT NULL PRIMARY KEY,
+          fecha_elaboracion DATE NOT NULL,
+          antecedentes TEXT NOT NULL,
+          diagnostico_social TEXT NOT NULL,
+          recomendaciones TEXT NOT NULL,
+          consentimiento_firmado SMALLINT NOT NULL,
+          num_expediente VARCHAR(20) NOT NULL REFERENCES EXPEDIENTE(num_expediente) ON DELETE CASCADE ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS ATENCION (
+          num_atencion VARCHAR(20) NOT NULL PRIMARY KEY,
+          fecha_atencion DATE NOT NULL,
+          tipo_atencion VARCHAR(50) NOT NULL CHECK (tipo_atencion IN ('primera vez', 'seguimiento', 'crisis')),
+          observaciones TEXT NOT NULL,
+          requiere_certificacion SMALLINT NOT NULL DEFAULT 0,
+          num_expediente VARCHAR(20) NOT NULL REFERENCES EXPEDIENTE(num_expediente) ON DELETE RESTRICT ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS MEDIDA_BIENESTAR (
+          cod_medida VARCHAR(20) NOT NULL PRIMARY KEY,
+          nombre_medida VARCHAR(100) NOT NULL UNIQUE,
+          descripcion TEXT NOT NULL,
+          duracion_dias_estandar INT NOT NULL CHECK (duracion_dias_estandar > 0)
+        )`,
+        `CREATE TABLE IF NOT EXISTS DETALLE_ATENCION_MEDIDA (
+          num_atencion VARCHAR(20) NOT NULL REFERENCES ATENCION(num_atencion) ON DELETE CASCADE ON UPDATE CASCADE,
+          cod_medida VARCHAR(20) NOT NULL REFERENCES MEDIDA_BIENESTAR(cod_medida) ON DELETE RESTRICT ON UPDATE CASCADE,
+          fecha_inicio DATE NOT NULL,
+          fecha_vencimiento DATE NOT NULL,
+          horas_otorgadas INT NOT NULL CHECK (horas_otorgadas >= 0),
+          estado_medida VARCHAR(20) NOT NULL DEFAULT 'vigente' CHECK (estado_medida IN ('vigente', 'prorrogada', 'vencida', 'finalizada')),
+          PRIMARY KEY (num_atencion, cod_medida),
+          CHECK (fecha_vencimiento > fecha_inicio)
+        )`,
+        `CREATE TABLE IF NOT EXISTS DOCUMENTO_MEDICO (
+          num_documento VARCHAR(20) NOT NULL PRIMARY KEY,
+          institucion_emisora VARCHAR(100) NOT NULL,
+          tipo_documento VARCHAR(50) NOT NULL CHECK (tipo_documento IN ('certificado médico', 'epicrisis', 'carné SENADIS')),
+          fecha_emision DATE NOT NULL,
+          archivo_adjunto VARCHAR(255) NOT NULL,
+          diagnostico_certificado VARCHAR(200) NOT NULL,
+          num_atencion VARCHAR(20) NOT NULL REFERENCES ATENCION(num_atencion) ON DELETE CASCADE ON UPDATE CASCADE
+        )`,
+      ];
+
+      for (const stmt of ddlStatements) {
+        await pool.query(stmt);
+      }
+
+      const seedStatements = [
+        `INSERT INTO BENEFICIARIO (cedula, primer_nombre, primer_apellido, tipo_poblacion, correo, direccion, fecha_nac) VALUES
+          ('9-745-1120', 'María', 'González', 'Estudiante', 'maria.gonzalez@up.ac.pa', 'Santiago, Canto del Llano, Veraguas', '2003-04-15'),
+          ('9-712-0843', 'Carlos', 'Mendoza', 'Estudiante', 'carlos.mendoza@up.ac.pa', 'Atalaya, Barrio San Antonio, Veraguas', '2002-09-22'),
+          ('9-184-0512', 'Elena', 'Rodríguez', 'Administrativo', 'elena.rodriguez@up.ac.pa', 'Santiago, Urbanización San Martín, Veraguas', '1984-11-08'),
+          ('9-220-0391', 'Roberto', 'Castillo', 'Docente', 'roberto.castillo@up.ac.pa', 'Soná, Calle Central, Veraguas', '1978-02-19'),
+          ('9-758-2214', 'Lucía', 'Pineda', 'Estudiante', 'lucia.pineda@up.ac.pa', 'Santiago, Barriada La Primavera, Veraguas', '2004-07-03'),
+          ('9-733-1905', 'Javier', 'Morales', 'Estudiante', 'javier.morales@up.ac.pa', 'San Francisco, Cabecera, Veraguas', '2001-12-11')
+        ON CONFLICT (cedula) DO NOTHING`,
+        `INSERT INTO TELEFONO_BENEFICIARIO (cedula, telefono) VALUES
+          ('9-745-1120', '6412-8890'),
+          ('9-745-1120', '998-2145'),
+          ('9-712-0843', '6580-3312'),
+          ('9-184-0512', '6611-4092'),
+          ('9-184-0512', '958-7710'),
+          ('9-220-0391', '6740-1123'),
+          ('9-758-2214', '6892-5501'),
+          ('9-733-1905', '6210-9940')
+        ON CONFLICT (cedula, telefono) DO NOTHING`,
+        `INSERT INTO EXPEDIENTE (num_expediente, fecha_apertura, estado, motivo_cierre, via_ingreso, cedula) VALUES
+          ('EXP-2026-045', '2026-02-10', 'activo', NULL, 'admision', '9-745-1120'),
+          ('EXP-2026-088', '2026-03-18', 'en seguimiento', NULL, 'demanda espontanea', '9-712-0843'),
+          ('EXP-2026-012', '2026-01-15', 'cerrado', 'cese de labores', 'administrativo', '9-184-0512'),
+          ('EXP-2026-103', '2026-05-04', 'activo', NULL, 'docente', '9-220-0391'),
+          ('EXP-2026-119', '2026-06-20', 'activo', NULL, 'demanda espontanea', '9-758-2214'),
+          ('EXP-2026-124', '2026-08-05', 'activo', NULL, 'admision', '9-733-1905')
+        ON CONFLICT (num_expediente) DO NOTHING`,
+        `INSERT INTO INFORME_SOCIAL (num_informe, fecha_elaboracion, antecedentes, diagnostico_social, recomendaciones, consentimiento_firmado, num_expediente) VALUES
+          ('INF-2026-001', '2026-02-12', 'Estudiante de primer ingreso con diagnóstico de migraña crónica y traslado diario desde distrito rural.', 'Requiere adecuación de horario matutino y seguimiento psicosocial periódico.', 'Otorgar flexibilización académica y acompañamiento en Trabajo Social.', 1, 'EXP-2026-045'),
+          ('INF-2026-002', '2026-03-20', 'Estudiante con recuperación postoperatoria ortopédica acreditada por la CSS.', 'Limitación temporal de movilidad dentro del campus CRUV.', 'Gestionar permiso de ausencia justificada y apoyo de tutoría.', 1, 'EXP-2026-088'),
+          ('INF-2026-003', '2026-01-20', 'Personal administrativo con licencia médica prolongada por rehabilitación.', 'Caso cerrado por cese de labores institucional.', 'Archivo de expediente conforme a protocolo.', 1, 'EXP-2026-012'),
+          ('INF-2026-004', '2026-05-06', 'Docente con solicitud de ajuste ergonómico por lumbalgia crónica.', 'Condición musculoesquelética estable bajo control médico.', 'Asignar aula en planta baja y seguimiento semestral.', 1, 'EXP-2026-103'),
+          ('INF-2026-005', '2026-06-22', 'Estudiante con condición auditiva registrada ante SENADIS.', 'Requiere ubicación preferencial en aula y apoyo de intérprete.', 'Aplicar medida de apoyo inclusivo durante el semestre.', 1, 'EXP-2026-119')
+        ON CONFLICT (num_informe) DO NOTHING`,
+        `INSERT INTO MEDIDA_BIENESTAR (cod_medida, nombre_medida, descripcion, duracion_dias_estandar) VALUES
+          ('MED-01', 'Justificación de Inasistencia Médica', 'Emisión de constancia oficial ante coordinación académica para justificar ausencias por motivos de salud.', 15),
+          ('MED-02', 'Adecuación Curricular Temporal', 'Ajuste temporal de evaluaciones, entregas o modalidad de asistencia en coordinación con la facultad.', 30),
+          ('MED-03', 'Apoyo Psicosocial y Orientación', 'Sesiones de acompañamiento y orientación individual en el Departamento de Trabajo Social del CRUV.', 45),
+          ('MED-04', 'Permiso Especial de Movilidad / Accesibilidad', 'Autorización de acceso preferencial, planta baja o estacionamiento asistido dentro del campus.', 60),
+          ('MED-05', 'Gestión de Beca / Exoneración de Matrícula', 'Trámite de apoyo socioeconómico y exoneración ante la Dirección de Bienestar Estudiantil.', 90)
+        ON CONFLICT (cod_medida) DO NOTHING`,
+        `INSERT INTO ATENCION (num_atencion, fecha_atencion, tipo_atencion, observaciones, requiere_certificacion, num_expediente) VALUES
+          ('AT-101', '2026-02-15', 'primera vez', 'Entrevista inicial de acogida y revisión de documentación médica de respaldo.', 1, 'EXP-2026-045'),
+          ('AT-102', '2026-03-22', 'seguimiento', 'Evaluación de evolución clínica y verificación de cumplimiento de adecuaciones.', 1, 'EXP-2026-088'),
+          ('AT-103', '2026-04-10', 'crisis', 'Atención prioritaria por recaída de salud; se coordina apoyo inmediato.', 1, 'EXP-2026-045'),
+          ('AT-104', '2026-05-08', 'primera vez', 'Recepción de solicitud docente y verificación de recomendaciones médicas.', 0, 'EXP-2026-103'),
+          ('AT-105', '2026-06-25', 'seguimiento', 'Seguimiento semestral de apoyos inclusivos con carné SENADIS vigente.', 1, 'EXP-2026-119')
+        ON CONFLICT (num_atencion) DO NOTHING`,
+        `INSERT INTO DETALLE_ATENCION_MEDIDA (num_atencion, cod_medida, fecha_inicio, fecha_vencimiento, horas_otorgadas, estado_medida) VALUES
+          ('AT-101', 'MED-01', '2026-02-15', '2026-03-02', 4, 'finalizada'),
+          ('AT-102', 'MED-04', '2026-03-22', '2026-05-21', 8, 'vigente'),
+          ('AT-103', 'MED-03', '2026-04-10', '2026-05-25', 6, 'prorrogada'),
+          ('AT-104', 'MED-04', '2026-05-08', '2026-07-07', 4, 'vigente'),
+          ('AT-105', 'MED-02', '2026-06-25', '2026-07-25', 10, 'vigente')
+        ON CONFLICT (num_atencion, cod_medida) DO NOTHING`,
+        `INSERT INTO DOCUMENTO_MEDICO (num_documento, institucion_emisora, tipo_documento, fecha_emision, archivo_adjunto, diagnostico_certificado, num_atencion) VALUES
+          ('DOC-001', 'Caja de Seguro Social (CSS)', 'certificado médico', '2026-02-14', '/uploads/documentos_medicos/doc_001_certificado_css.pdf', 'Migraña crónica sin aura (G43.0)', 'AT-101'),
+          ('DOC-002', 'MINSA - Hospital Dr. Luis Chicho Fábrega', 'epicrisis', '2026-03-20', '/uploads/documentos_medicos/doc_002_epicrisis_minsa.pdf', 'Recuperación postoperatoria de rodilla derecha', 'AT-102'),
+          ('DOC-003', 'SENADIS', 'carné SENADIS', '2026-06-01', '/uploads/documentos_medicos/doc_003_carne_senadis.png', 'Hipoacusia neurosensorial bilateral', 'AT-105'),
+          ('DOC-004', 'Caja de Seguro Social (CSS)', 'certificado médico', '2026-04-09', '/uploads/documentos_medicos/doc_004_constancia_css.jpg', 'Episodio agudo de cefalea tensional', 'AT-103'),
+          ('DOC-005', 'Policlínica Horacio Díaz Gómez (CSS)', 'certificado médico', '2026-05-07', '/uploads/documentos_medicos/doc_005_control_medico.pdf', 'Lumbalgia mecánica crónica (M54.5)', 'AT-104')
+        ON CONFLICT (num_documento) DO NOTHING`,
+      ];
+
+      for (const stmt of seedStatements) {
+        await pool.query(stmt);
+      }
+    })().catch((err) => {
+      globalThis.__sgpbiiPgInitPromise = undefined;
+      throw err;
+    });
+  }
+  await globalThis.__sgpbiiPgInitPromise;
+}
+
 export type SqlParam = string | number | boolean | null;
 
 export async function query<T extends RowDataPacket[]>(
@@ -95,6 +246,7 @@ export async function query<T extends RowDataPacket[]>(
   params: SqlParam[] = [],
 ): Promise<T> {
   if (isPostgresEnabled()) {
+    await ensurePostgresSchemaSeeded();
     const pgSql = traducirSqlAPostgres(sql);
     const res = await getPgPool().query(pgSql, params);
     return res.rows as T;
@@ -108,6 +260,7 @@ export async function execute(
   params: SqlParam[] = [],
 ): Promise<ResultSetHeader> {
   if (isPostgresEnabled()) {
+    await ensurePostgresSchemaSeeded();
     const pgSql = traducirSqlAPostgres(sql);
     const res = await getPgPool().query(pgSql, params);
     return {
@@ -128,6 +281,7 @@ export async function withTransaction<T>(
   fn: (conn: PoolConnection) => Promise<T>,
 ): Promise<T> {
   if (isPostgresEnabled()) {
+    await ensurePostgresSchemaSeeded();
     const client = await getPgPool().connect();
     const pgConnAdapter = {
       execute: async (sql: string, params: SqlParam[] = []) => {
