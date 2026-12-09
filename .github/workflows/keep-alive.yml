@@ -1,0 +1,14 @@
+name: Keep Render Service Awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping SGPBII Render URL
+        run: |
+          curl -fsS -o /dev/null -w "Status: %{http_code} | Time: %{time_total}s\n" "https://sgpbii-cruv-p3.onrender.com/" || true
