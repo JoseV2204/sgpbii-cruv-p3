@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2/promise";
-import { getPool, query, withTransaction, type SqlParam } from "@/lib/db";
+import { query, withTransaction, type SqlParam } from "@/lib/db";
 import type {
   EstadoExpediente,
   EstadoMedida,
@@ -429,15 +429,11 @@ export async function crearExpediente(input: ExpedienteGestionInput): Promise<st
 }
 
 export async function actualizarExpediente(numExpediente: string, input: ExpedienteGestionInput): Promise<boolean> {
-  const pool = getPool();
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
+  return withTransaction(async (connection) => {
     const [existing] = await connection.execute<(RowDataPacket & { cedula: string })[]>(
       "SELECT cedula FROM EXPEDIENTE WHERE num_expediente = ? FOR UPDATE", [numExpediente],
     );
     if (!existing[0] || existing[0].cedula !== input.cedula) {
-      await connection.rollback();
       return false;
     }
     await connection.execute(
@@ -452,21 +448,12 @@ export async function actualizarExpediente(numExpediente: string, input: Expedie
       `UPDATE EXPEDIENTE SET fecha_apertura = ?, estado = ?, motivo_cierre = ?, via_ingreso = ? WHERE num_expediente = ?`,
       [input.fecha_apertura, input.estado, input.estado === "cerrado" ? input.motivo_cierre ?? null : null, input.via_ingreso, numExpediente],
     );
-    await connection.commit();
     return true;
-  } catch (error) {
-    await connection.rollback().catch(() => undefined);
-    throw error;
-  } finally {
-    connection.release();
-  }
+  });
 }
 
 export async function eliminarExpedienteVacio(numExpediente: string): Promise<boolean> {
-  const pool = getPool();
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
+  return withTransaction(async (connection) => {
     const [rows] = await connection.execute<(RowDataPacket & { cedula: string; atenciones: number; informes: number; expedientes_beneficiario: number })[]>(
       `SELECT e.cedula,
         (SELECT COUNT(*) FROM ATENCION a WHERE a.num_expediente = e.num_expediente) AS atenciones,
@@ -476,19 +463,13 @@ export async function eliminarExpedienteVacio(numExpediente: string): Promise<bo
       [numExpediente],
     );
     const row = rows[0];
-    if (!row) { await connection.rollback(); return false; }
+    if (!row) return false;
     if (Number(row.atenciones) > 0 || Number(row.informes) > 0) throw new ExpedienteConHistorialError();
     await connection.execute("DELETE FROM EXPEDIENTE WHERE num_expediente = ?", [numExpediente]);
     if (Number(row.expedientes_beneficiario) === 1) {
       await connection.execute("DELETE FROM TELEFONO_BENEFICIARIO WHERE cedula = ?", [row.cedula]);
       await connection.execute("DELETE FROM BENEFICIARIO WHERE cedula = ?", [row.cedula]);
     }
-    await connection.commit();
     return true;
-  } catch (error) {
-    await connection.rollback().catch(() => undefined);
-    throw error;
-  } finally {
-    connection.release();
-  }
+  });
 }
