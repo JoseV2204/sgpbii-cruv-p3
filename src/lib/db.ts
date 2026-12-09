@@ -40,7 +40,7 @@ function traducirSqlAPostgres(sql: string): string {
   out = out.replace(/DATABASE\(\)/gi, "current_database()");
   out = out.replace(/DATE_FORMAT\s*\(\s*([^,]+?)\s*,\s*'%Y-%m-%d'\s*\)/gi, "TO_CHAR($1, 'YYYY-MM-DD')");
   out = out.replace(
-    /GROUP_CONCAT\s*\(\s*([^)]+?)\s+ORDER\s+BY\s+([^)]+?)\s+SEPARATOR\s+'\\n'\s*\)/gi,
+    /GROUP_CONCAT\s*\(\s*([^)]+?)\s+ORDER\s+BY\s+([^)]+?)\s+SEPARATOR\s+'(?:\n|\\n)'\s*\)/gi,
     "STRING_AGG($1, E'\\n' ORDER BY $2)",
   );
   out = out.replace(/\bAS\s+UNSIGNED\b/gi, "AS INTEGER");
