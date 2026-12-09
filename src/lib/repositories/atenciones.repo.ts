@@ -231,8 +231,7 @@ async function generarSiguienteNumAtencion(conn: PoolConnection): Promise<string
   const [rows] = await conn.execute<MaxSecuenciaRow[]>(
     `SELECT COALESCE(MAX(CAST(SUBSTRING(num_atencion, 4) AS UNSIGNED)), 100) AS max_num
      FROM ATENCION
-     WHERE num_atencion REGEXP '^AT-[0-9]+$'
-     FOR UPDATE`,
+     WHERE num_atencion REGEXP '^AT-[0-9]+$'`,
   );
   const maxActual = Number(rows[0]?.max_num ?? 100);
   const siguiente = Math.max(101, maxActual + 1);
@@ -243,8 +242,7 @@ async function generarSiguienteNumDocumento(conn: PoolConnection): Promise<strin
   const [rows] = await conn.execute<MaxSecuenciaRow[]>(
     `SELECT COALESCE(MAX(CAST(SUBSTRING(num_documento, 5) AS UNSIGNED)), 0) AS max_num
      FROM DOCUMENTO_MEDICO
-     WHERE num_documento REGEXP '^DOC-[0-9]+$'
-     FOR UPDATE`,
+     WHERE num_documento REGEXP '^DOC-[0-9]+$'`,
   );
   const maxActual = Number(rows[0]?.max_num ?? 0);
   const siguiente = Math.max(1, maxActual + 1);
