@@ -46,6 +46,7 @@ function traducirSqlAPostgres(sql: string): string {
   out = out.replace(/\bAS\s+UNSIGNED\b/gi, "AS INTEGER");
   out = out.replace(/\bSUBSTRING\s*\(/gi, "SUBSTR(");
   out = out.replace(/\bREGEXP\b/gi, "~");
+  out = out.replace(/ESCAPE\s+'\\\\'/gi, "ESCAPE E'\\\\'");
 
   // Reemplazar placeholders ? por $1, $2, ...
   let idx = 0;
