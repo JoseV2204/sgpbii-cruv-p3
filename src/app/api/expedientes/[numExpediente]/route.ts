@@ -135,7 +135,17 @@ export async function DELETE(
 
 function origenPermitido(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host;
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const host = request.headers.get("host");
+    const appHost = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).host : null;
+    const urlHost = new URL(request.url).host;
+    return [forwardedHost, host, appHost, urlHost].filter(Boolean).includes(originHost);
+  } catch {
+    return false;
+  }
 }
 
 function esDuplicado(error: unknown): boolean {
