@@ -44,6 +44,7 @@ function traducirSqlAPostgres(sql: string): string {
     "STRING_AGG($1, E'\\n' ORDER BY $2)",
   );
   out = out.replace(/\bAS\s+UNSIGNED\b/gi, "AS INTEGER");
+  out = out.replace(/\bSUBSTRING\s*\(/gi, "SUBSTR(");
 
   // Reemplazar placeholders ? por $1, $2, ...
   let idx = 0;
