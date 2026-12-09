@@ -399,25 +399,17 @@ export async function obtenerExpedienteGestion(numExpediente: string): Promise<E
 }
 
 export async function crearExpediente(input: ExpedienteGestionInput): Promise<string> {
-  const pool = getPool();
-  const connection = await pool.getConnection();
   const anio = input.fecha_apertura.slice(0, 4);
-  const lockName = `sgpbii:expedientes:${anio}`;
-  let lockAdquirido = false;
-  try {
-    const [lockRows] = await connection.execute<(RowDataPacket & { adquirido: number })[]>(
-      "SELECT GET_LOCK(?, 10) AS adquirido", [lockName],
-    );
-    lockAdquirido = Number(lockRows[0]?.adquirido) === 1;
-    if (!lockAdquirido) throw new Error("No se pudo reservar un número de expediente; inténtelo de nuevo");
-
-    await connection.beginTransaction();
-    const [maxRows] = await connection.execute<(RowDataPacket & { siguiente: number })[]>(
-      "SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(num_expediente, '-', -1) AS UNSIGNED)), 0) + 1 AS siguiente FROM EXPEDIENTE WHERE num_expediente LIKE ?",
+  return withTransaction(async (connection) => {
+    const [rows] = await connection.execute<(RowDataPacket & { num_expediente: string })[]>(
+      "SELECT num_expediente FROM EXPEDIENTE WHERE num_expediente LIKE ?",
       [`EXP-${anio}-%`],
     );
-    const consecutivo = Number(maxRows[0]?.siguiente ?? 1);
-    const numExpediente = `EXP-${anio}-${String(consecutivo).padStart(3, "0")}`;
+    const maxNum = (Array.isArray(rows) ? rows : []).reduce((max, r) => {
+      const n = Number(String(r.num_expediente).split("-").pop() ?? 0);
+      return Number.isFinite(n) && n > max ? n : max;
+    }, 0);
+    const numExpediente = `EXP-${anio}-${String(maxNum + 1).padStart(3, "0")}`;
 
     await connection.execute(
       `INSERT INTO BENEFICIARIO (cedula, primer_nombre, primer_apellido, tipo_poblacion, correo, direccion, fecha_nac)
@@ -432,15 +424,8 @@ export async function crearExpediente(input: ExpedienteGestionInput): Promise<st
        VALUES (?, ?, ?, ?, ?, ?)`,
       [numExpediente, input.fecha_apertura, input.estado, input.estado === "cerrado" ? input.motivo_cierre ?? null : null, input.via_ingreso, input.cedula],
     );
-    await connection.commit();
     return numExpediente;
-  } catch (error) {
-    await connection.rollback().catch(() => undefined);
-    throw error;
-  } finally {
-    if (lockAdquirido) await connection.execute("SELECT RELEASE_LOCK(?)", [lockName]).catch(() => undefined);
-    connection.release();
-  }
+  });
 }
 
 export async function actualizarExpediente(numExpediente: string, input: ExpedienteGestionInput): Promise<boolean> {
