@@ -1,0 +1,22 @@
+# Dependencias
+node_modules/
+
+# Compilacion Next.js
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Variables de entorno locales
+.env
+.env*.local
+
+# Artefactos de pruebas
+playwright-report/
+test-results/
+coverage/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

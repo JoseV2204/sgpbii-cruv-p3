@@ -1,0 +1,143 @@
+{
+  "input": "C:\\Users\\Jos\u00e9 Valencia\\Documents\\Prototipo_Examen_Final_Analisis_Sistemas\\Informe_final\\Informe de Especificaci\u00f3n T\u00e9cnica - Proyecto Final SGPBII (INF223).docx",
+  "fonts_by_char_count": {
+    "Roboto Mono": 2773
+  },
+  "direct_run_formatting_runs": 283,
+  "direct_paragraph_formatting_paragraphs": 0,
+  "heading_like_paragraphs_not_heading_style": [
+    {
+      "para_index": 7,
+      "text": "Asignatura: INF223 \u2013 An\u00e1lisis y Dise\u00f1o de Sistemas",
+      "style": "Normal"
+    },
+    {
+      "para_index": 9,
+      "text": "Organizaci\u00f3n: Universidad de Panam\u00e1 \u2013 CRUV (Departamento de Trabajo Social)",
+      "style": "Normal"
+    },
+    {
+      "para_index": 13,
+      "text": "Docente: Prof. Carmen C. Cort\u00e9s",
+      "style": "Normal"
+    },
+    {
+      "para_index": 14,
+      "text": "Fecha de entrega: 09/12/2026",
+      "style": "Normal"
+    },
+    {
+      "para_index": 103,
+      "text": "TELEFONO_BENEFICIARIO (cedula PK FK, telefono PK)",
+      "style": "Normal"
+    },
+    {
+      "para_index": 187,
+      "text": "Modelo Relacional L\u00f3gico (draw.io): Ver archivo editable en Google Drive",
+      "style": "Normal"
+    },
+    {
+      "para_index": 330,
+      "text": "C\u00f3digo y nombre",
+      "style": "Normal"
+    },
+    {
+      "para_index": 332,
+      "text": "Actor principal",
+      "style": "Normal"
+    },
+    {
+      "para_index": 334,
+      "text": "Requerimientos e historias",
+      "style": "Normal"
+    },
+    {
+      "para_index": 336,
+      "text": "Precondiciones",
+      "style": "Normal"
+    },
+    {
+      "para_index": 338,
+      "text": "Flujo principal",
+      "style": "Normal"
+    },
+    {
+      "para_index": 340,
+      "text": "Flujos alternos / excepciones",
+      "style": "Normal"
+    },
+    {
+      "para_index": 342,
+      "text": "Postcondiciones",
+      "style": "Normal"
+    },
+    {
+      "para_index": 346,
+      "text": "C\u00f3digo y nombre",
+      "style": "Normal"
+    },
+    {
+      "para_index": 348,
+      "text": "Actor principal",
+      "style": "Normal"
+    },
+    {
+      "para_index": 350,
+      "text": "Requerimiento e historia relacionados",
+      "style": "Normal"
+    },
+    {
+      "para_index": 352,
+      "text": "Precondiciones",
+      "style": "Normal"
+    },
+    {
+      "para_index": 354,
+      "text": "Flujo principal",
+      "style": "Normal"
+    },
+    {
+      "para_index": 356,
+      "text": "Flujos alternos / excepciones",
+      "style": "Normal"
+    },
+    {
+      "para_index": 358,
+      "text": "Postcondiciones",
+      "style": "Normal"
+    }
+  ],
+  "examples": {
+    "direct_run_formatting": [
+      {
+        "para_index": 5,
+        "run_text": "PROYECTO FINAL: INFORME DE ESPECIFICACI\u00d3N T\u00c9CNICA Y PROTOTIPO DE UN M\u00d3DULO DEL S",
+        "style": "Normal"
+      },
+      {
+        "para_index": 7,
+        "run_text": "Asignatura:",
+        "style": "Normal"
+      },
+      {
+        "para_index": 8,
+        "run_text": "Sistema:",
+        "style": "Normal"
+      },
+      {
+        "para_index": 9,
+        "run_text": "Organizaci\u00f3n:",
+        "style": "Normal"
+      },
+      {
+        "para_index": 10,
+        "run_text": "Integrantes:",
+        "style": "Normal"
+      }
+    ]
+  },
+  "notes": [
+    "Direct formatting is not always wrong, but it often causes inconsistent output when templates change.",
+    "Heading-like paragraphs not using Heading styles can break TOC and accessibility."
+  ]
+}

@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# ==============================================================================
+# RENDER BLUEPRINT (IaC) - SGPBII (MÓDULO P3.0) - UP CRUV
+# Infraestructura como Código (IaC) para Render.com
+# Servicio: Web Service Full-Stack Next.js (App Router + API Route Handlers)
+# ==============================================================================
+
+version: "1"
+
+services:
+  # ----------------------------------------------------------------------------
+  # Web Service Full-Stack Next.js (Node.js)
+  # ----------------------------------------------------------------------------
+  - type: web
+    name: sgpbii-cruv-p3
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: "npm install --include=dev && npm run build"
+    startCommand: "npm run start"
+    healthCheckPath: /
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOSTNAME
+        value: "0.0.0.0"
+      # Conexión a MySQL 8.4 (definir credenciales reales en el panel de Render)
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: sgpbii_cruv
+      - key: DB_CONNECTION_LIMIT
+        value: "10"
+      - key: DB_TIMEZONE
+        value: "-05:00"
+      - key: APP_TIMEZONE
+        value: America/Panama
+      # Almacenamiento de documentos médicos
+      - key: UPLOAD_DIR
+        value: public/uploads/documentos_medicos
+      - key: MAX_UPLOAD_BYTES
+        value: "5242880"
+      # URL pública de la aplicación en Render
+      - key: NEXT_PUBLIC_APP_URL
+        fromService:
+          type: web
+          name: sgpbii-cruv-p3
+          envVarKey: RENDER_EXTERNAL_URL
