@@ -158,6 +158,7 @@ export function DetalleAtencionClient({
 
   async function manejarSubmitDocumento(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setMensajeExito(null);
 
     const metaRes = documentoMedicoMetaSchema.safeParse({
@@ -246,6 +247,7 @@ export function DetalleAtencionClient({
         fileInputRef.current.value = "";
       }
       setErroresCampo({});
+      form.reset();
       setMensajeExito(
         `Documento médico ${nuevoDoc.num_documento} adjuntado correctamente.`,
       );
