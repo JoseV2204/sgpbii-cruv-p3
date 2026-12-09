@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2/promise";
-import { getPool, query, type SqlParam } from "@/lib/db";
+import { getPool, query, withTransaction, type SqlParam } from "@/lib/db";
 import type {
   EstadoExpediente,
   EstadoMedida,
